@@ -10,6 +10,7 @@ var ORDER = ['skip', 'swap', 'force', 'trim', 'shield', 'lower', 'raise', 'peek'
 // ---- economy: pick a table; each player puts the boot in, the match winner takes the pot. Practice is always free. ----
 var START_CHIPS = 10000;
 var ODDS_COST = 50;
+var PASS_DAILY = 20000; // extra daily-bonus chips while Twist 21 Pass is active
 var TABLES = [100, 1000, 10000, 100000];
 var SEATS = 3;
 var REWARD = { round: 100, exact: 100, match: 500, played: 50 };
@@ -501,7 +502,7 @@ function awardMatch() {
   else SAVE.stats.streak = 0;
   persist();
 }
-function dailyAmount() { var s = (SAVE.daily.last === yesterday() ? SAVE.daily.streak : 0) + 1; return { amount: 1000 + 250 * Math.min(s - 1, 4), streak: s }; }
+function dailyAmount() { var s = (SAVE.daily.last === yesterday() ? SAVE.daily.streak : 0) + 1; return { amount: 1000 + 250 * Math.min(s - 1, 4) + (S.pass ? PASS_DAILY : 0), streak: s }; }
 function dailyReady() { return SAVE.daily.last !== today(); }
 function claimDaily() {
   var d = dailyAmount(); SAVE.daily = { last: today(), streak: d.streak }; gain(d.amount); toast('+' + fmt(d.amount) + ' chips. See you tomorrow.');
@@ -509,8 +510,9 @@ function claimDaily() {
 function buyItem(kind, id) {
   var it = CATALOG[kind].filter(function (x) { return x.id === id; })[0]; if (!it) return;
   if (SAVE.owned[kind].indexOf(id) < 0) {
-    if (SAVE.bank < it.cost) { toast('Not enough chips yet. Play a round or open the shop.'); return; }
-    gain(-it.cost); SAVE.owned[kind].push(id); toast(it.name + ' unlocked.');
+    if (S.pass) { SAVE.owned[kind].push(id); toast(it.name + ' unlocked with Pass.'); }
+    else if (SAVE.bank < it.cost) { toast('Not enough chips yet. Play a round or open the shop.'); return; }
+    else { gain(-it.cost); SAVE.owned[kind].push(id); toast(it.name + ' unlocked.'); }
   }
   SAVE.eq[kind] = id; persist();
 }
@@ -573,11 +575,13 @@ function setOffers(list) {
 }
 function setStoreReady(on) { S.storeReady = !!on; S.storeState = on ? 'ready' : 'unavailable'; render(); }
 function buyDone() { S.buying = ''; render(); }
+S.pass = false;
+function setPass(on) { if (S.pass !== !!on) { S.pass = !!on; render(); } }
 
 export {
 S, SAVE, PACKS, CATALOG, REWARD, TABLES, SEATS, ODDS_COST, ACTIONS, ORDER, WIN_POINTS, NAMES,
 PRIVACY_URL, TERMS_URL, SUPPORT_URL,
-subscribe, version, act, grantPack, setOffers, setStoreReady, buyDone, hydrate, readSave, setSaveHook,
+subscribe, version, act, grantPack, setOffers, setStoreReady, buyDone, setPass, PASS_DAILY, hydrate, readSave, setSaveHook,
 initMatch, beginRound, nextRound, total, visTotal, active, idxOf, valid, targetsFor, bustRisk, fmt,
 statusText, tableLine, dailyReady, dailyAmount, buyItem, claimDaily,
 };

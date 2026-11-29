@@ -8,7 +8,8 @@ import * as E from './engineTypes';
 import type { ActionKind, Card as CardT, LookKind, Player } from './engineTypes';
 import Onboarding from './Onboarding';
 import { displayName, getProfile, subscribeProfile, tap } from './profile';
-import { initPurchases, loadOffers, restore, showChipPaywall } from './purchases';
+import PassPaywall from './PassPaywall';
+import { checkPass, initPurchases, loadOffers, onPassChange, restore, showChipPaywall } from './purchases';
 
 const C = {
   ink: '#0b1a14', rail: '#3a2216', rail2: '#5b3a22', gold: '#e8c46a', gold2: '#b8893a', paper: '#f6f0e2', paperInk: '#1a1510',
@@ -230,7 +231,7 @@ function Result() {
   );
 }
 
-function Shop({ onPaywall, onRestore }: { onPaywall: () => void; onRestore: () => void }) {
+function Shop({ onPaywall, onRestore, onPass }: { onPaywall: () => void; onRestore: () => void; onPass: () => void }) {
   const S = E.S;
   const ready = S.storeState === 'ready' && !S.buying;
   const note = S.buying ? 'Waiting for the App Store…'
@@ -241,10 +242,13 @@ function Shop({ onPaywall, onRestore }: { onPaywall: () => void; onRestore: () =
     <Dialog eyebrow="Chip shop" title="Get more chips">
       <Sub>
         You have <Gain>{E.fmt(E.SAVE.bank)}</Gain> chips. Chips are for table boots, looks and the odds meter. Free practice needs no chips.
-        Chips have no cash value and cannot be cashed out. One-time purchases, no subscription.
+        Chips have no cash value and cannot be cashed out. Chip packs are one-time purchases.
       </Sub>
       {note ? <Sub>{note}</Sub> : null}
       <Btn kind="gold" label="See chip packs" disabled={!ready} onPress={onPaywall} />
+      {E.S.pass
+        ? <Sub>Twist 21 Pass is active: +{E.fmt(E.PASS_DAILY)} bonus chips every day and every look unlocked.</Sub>
+        : <Btn kind="outline" label={`Twist 21 Pass · +${E.fmt(E.PASS_DAILY)} chips a day`} onPress={onPass} />}
       <Btn kind="ghost" label="Restore purchases" onPress={onRestore} />
       <Legal />
       <Btn kind="outline" label="Back to the table" onPress={() => E.act('close')} />
@@ -263,7 +267,7 @@ function Wardrobe() {
             <Pressable key={it.id} accessibilityRole="button" style={[styles.tile, on && styles.tileOn]} onPress={() => E.act('item', kind, it.id)}>
               <View style={[styles.swatch, { backgroundColor: it.sw }]} />
               <Text style={styles.tileName}>{it.name}</Text>
-              <Text style={styles.tileSmall}>{on ? 'In use' : own ? 'Tap to use' : `${E.fmt(it.cost)} chips`}</Text>
+              <Text style={styles.tileSmall}>{on ? 'In use' : own ? 'Tap to use' : E.S.pass ? 'Free with Pass' : `${E.fmt(it.cost)} chips`}</Text>
             </Pressable>
           );
         })}
@@ -447,6 +451,7 @@ export default function Game() {
   const insets = useSafeAreaInsets();
   const S = E.S, me = S.players[0];
   const busy = useRef(false);
+  const [passOpen, setPassOpen] = useState(false);
 
   // Haptic buzz when the player takes a round (respects the onboarding haptics choice).
   const won = !!(S.result && S.result.winner && S.result.winner.human);
@@ -455,6 +460,8 @@ export default function Game() {
   useEffect(() => {
     if (!initPurchases()) { E.setStoreReady(false); return; }
     loadOffers().then((offers) => E.setOffers(offers)).catch(() => E.setStoreReady(false));
+    checkPass().then(E.setPass).catch(() => {});
+    return onPassChange(E.setPass);
   }, []);
 
   const openPaywall = async () => {
@@ -473,18 +480,19 @@ export default function Game() {
   };
   const doRestore = async () => {
     try {
-      await restore();
-      Alert.alert('Restore complete', 'Chip packs are consumable, so they are not restored. Your saved chips stay on this device.');
+      const on = await restore();
+      E.setPass(on);
+      Alert.alert('Restore complete', `${on ? 'Your Twist 21 Pass is active. ' : ''}Chip packs are consumable, so they are not restored. Your saved chips stay on this device.`);
     } catch (err) {
       Alert.alert('Restore failed', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  // Right after the last onboarding step the chip store opens full screen (closable). Under-18 players skip it.
+  // Right after the last onboarding step the full-screen Pass paywall opens (all four plans, closable).
+  // Under-18 players skip it.
   const afterOnboarding = (p: { adult: boolean }) => {
     if (!p.adult) return;
-    if (E.S.storeState === 'ready') openPaywall();
-    else E.act('open', 'shop');
+    setPassOpen(true);
   };
 
   if (!me) return <View style={styles.root} />;
@@ -497,7 +505,8 @@ export default function Game() {
   const [b1] = BACK[E.SAVE.eq.back] ?? BACK.classic;
 
   let overlay: React.ReactNode = null;
-  if (S.screen === 'shop') overlay = <Shop onPaywall={openPaywall} onRestore={doRestore} />;
+  if (passOpen) overlay = <PassPaywall onClose={() => setPassOpen(false)} onChips={() => { setPassOpen(false); E.act('open', 'shop'); }} />;
+  else if (S.screen === 'shop') overlay = <Shop onPaywall={openPaywall} onRestore={doRestore} onPass={() => setPassOpen(true)} />;
   else if (S.screen === 'wardrobe') overlay = <Wardrobe />;
   else if (S.screen === 'stats') overlay = <Stats />;
   else if (S.screen === 'table') overlay = <TablePicker />;

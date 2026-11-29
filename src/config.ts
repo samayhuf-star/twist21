@@ -12,3 +12,16 @@ export const CHIP_PACKS: Record<string, number> = {
 };
 
 export const OFFERING_ID = 'chips';
+
+// Twist 21 Pass: standard plans. Weekly / monthly / yearly are auto-renewing with a 7-day free trial,
+// lifetime is a one-time non-consumable. All four unlock the RevenueCat entitlement PASS_ENTITLEMENT.
+export const PASS_ENTITLEMENT = 'pass';
+export const PASS_OFFERING_ID = 'default';
+export type PassPlan = { id: string; label: string; period: string; fallbackPrice: string; trial: boolean; tag?: string };
+export const PASS_PLANS: PassPlan[] = [
+  { id: 'twist21_pass_weekly', label: 'Weekly', period: 'week', fallbackPrice: '$2.99', trial: true },
+  { id: 'twist21_pass_monthly', label: 'Monthly', period: 'month', fallbackPrice: '$5.99', trial: true },
+  { id: 'twist21_pass_yearly', label: 'Yearly', period: 'year', fallbackPrice: '$29.99', trial: true, tag: 'Best value' },
+  { id: 'twist21_pass_lifetime', label: 'Lifetime', period: 'one-time', fallbackPrice: '$39.99', trial: false },
+];
+export const PASS_IDS = PASS_PLANS.map((p) => p.id);

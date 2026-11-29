@@ -17,7 +17,7 @@ export type State = {
   humanTurn: boolean; acted: boolean; pending: { k: ActionKind } | null; log: string[]; roundEnded: boolean;
   result: RoundResult | null; champ: Player | null; say: string; screen: Screen; stake: number; potWon: number;
   oddsOn: boolean; storeState: 'loading' | 'ready' | 'unavailable'; buying: string; onb: number;
-  reward: { chips: number; match: number } | null; toast: { m: string; id: number } | null; twistN: number; v: number; pace: number;
+  reward: { chips: number; match: number } | null; pass: boolean; toast: { m: string; id: number } | null; twistN: number; v: number; pace: number;
 };
 export type LookKind = 'felt' | 'back' | 'dealer';
 export type Save = {
@@ -46,6 +46,8 @@ export const grantPack = raw.grantPack as (id: string) => boolean;
 export const setOffers = raw.setOffers as (list: { id: string; price: string }[]) => void;
 export const setStoreReady = raw.setStoreReady as (on: boolean) => void;
 export const buyDone = raw.buyDone as () => void;
+export const setPass = raw.setPass as (on: boolean) => void;
+export const PASS_DAILY = raw.PASS_DAILY as unknown as number;
 export const hydrate = raw.hydrate as (json: string) => boolean;
 export const setSaveHook = raw.setSaveHook as (fn: (json: string) => void) => void;
 export const initMatch = raw.initMatch as () => void;

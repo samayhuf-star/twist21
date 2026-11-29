@@ -1,6 +1,6 @@
 // First-launch onboarding: ten full-screen steps whose answers become the player profile (src/profile.ts).
 // The answers set the table defaults (boot, pace, dealer chat, haptics) and the greeting, and the reminders
-// step is the OneSignal consent screen. When the last step is done the chip store opens (see Game.tsx).
+// step is the OneSignal consent screen. When the last step is done the Pass paywall opens (see Game.tsx).
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
