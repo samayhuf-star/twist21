@@ -110,7 +110,7 @@ var S = {
 };
 function kinds() { return ORDER; }
 function sleep(ms) {
-  return S.fast ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms); });
+  return S.fast ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms * (S.pace > 0 ? S.pace : 1)); });
 }
 function log(m) { S.log.push(m); if (S.log.length > 40) S.log.shift(); }
 
@@ -472,7 +472,7 @@ function bustRisk(me) {
 
 
 // ---------- state additions ----------
-S.say = ''; S.screen = null; S.stake = 0; S.potWon = 0; S.oddsOn = false; S.offers = {}; S.storeReady = false; S.storeState = 'loading'; S.buying = ''; S.onb = 0; S.reward = null;
+S.say = ''; S.screen = null; S.stake = 0; S.potWon = 0; S.oddsOn = false; S.offers = {}; S.storeReady = false; S.storeState = 'loading'; S.buying = ''; S.onb = 0; S.reward = null; S.pace = 1;
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function say(k) { var l = SAYS[k]; if (!l) return; S.say = pick(l); }
 function fmt(n) { return Number(n).toLocaleString('en-US'); }

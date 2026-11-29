@@ -17,7 +17,7 @@ export type State = {
   humanTurn: boolean; acted: boolean; pending: { k: ActionKind } | null; log: string[]; roundEnded: boolean;
   result: RoundResult | null; champ: Player | null; say: string; screen: Screen; stake: number; potWon: number;
   oddsOn: boolean; storeState: 'loading' | 'ready' | 'unavailable'; buying: string; onb: number;
-  reward: { chips: number; match: number } | null; toast: { m: string; id: number } | null; twistN: number; v: number;
+  reward: { chips: number; match: number } | null; toast: { m: string; id: number } | null; twistN: number; v: number; pace: number;
 };
 export type LookKind = 'felt' | 'back' | 'dealer';
 export type Save = {
