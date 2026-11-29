@@ -6,6 +6,8 @@ import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 're
 
 import * as E from './engineTypes';
 import type { ActionKind, Card as CardT, LookKind, Player } from './engineTypes';
+import Onboarding from './Onboarding';
+import { displayName, getProfile, subscribeProfile, tap } from './profile';
 import { initPurchases, loadOffers, restore, showChipPaywall } from './purchases';
 
 const C = {
@@ -51,6 +53,9 @@ function ActionIcon({ k, size, color }: { k: ActionKind; size: number; color: st
 
 function useGame() {
   return useSyncExternalStore(E.subscribe, E.version, E.version);
+}
+function useProfile() {
+  return useSyncExternalStore(subscribeProfile, getProfile, getProfile);
 }
 
 // ---------- cards ----------
@@ -179,66 +184,10 @@ const Sub = ({ children }: { children: React.ReactNode }) => <Text style={styles
 const Gain = ({ children }: { children: React.ReactNode }) => <Text style={styles.gain}>{children}</Text>;
 
 // ---------- dialogs ----------
-const ONB = [
-  { eye: 'Welcome', h: 'Blackjack, but you can bend the rules', p: 'Get closest to 21 without going over, against Ava and Rex. Then play action cards to change everything.' },
-  { eye: 'Nine action cards', h: 'Skip, swap, peek, shield, twist the target', p: 'One action card per turn, then Hit or Stand. Move the target to 18 or 24 and watch the table scramble.' },
-  { eye: 'Win it', h: 'First to 5 points wins the match', p: 'A round win is 1 point, or 2 for landing exactly on target. Earn chips on every round and spend them on looks.' },
-];
-
-function Onboarding() {
-  const s = E.S.onb;
-  if (s < ONB.length) {
-    const o = ONB[s];
-    return (
-      <Dialog eyebrow={o.eye} title={o.h}>
-        <View style={styles.hero}>
-          {s === 0 ? (
-            <View style={styles.bigCard}><View style={styles.bigCardBand} /><Text style={styles.bigCardText}>21</Text></View>
-          ) : s === 1 ? (
-            <View style={styles.iconRow}>
-              {(['skip', 'swap', 'peek', 'shield', 'lower', 'raise'] as ActionKind[]).map((k) => (
-                <View key={k} style={styles.iconTile}><ActionIcon k={k} size={24} color="#260a02" /><Text style={styles.iconTileText}>{E.ACTIONS[k].name}</Text></View>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.iconRow}>
-              {[['1 pt', 'round win'], ['2 pts', 'exact hit'], ['5 pts', 'match']].map((t) => (
-                <View key={t[0]} style={[styles.iconTile, { backgroundColor: C.gold }]}><Text style={styles.iconTileText}>{t[0]}</Text><Text style={styles.iconTileText}>{t[1]}</Text></View>
-              ))}
-            </View>
-          )}
-        </View>
-        <Sub>{o.p}</Sub>
-        <View style={styles.dots}>{ONB.map((_, i) => <View key={i} style={[styles.dot, i === s && styles.dotOn]} />)}</View>
-        <Btn kind="gold" label={s === ONB.length - 1 ? 'Continue' : 'Next'} onPress={() => E.act('onbnext')} />
-        <Text accessibilityRole="button" style={styles.skipLink} onPress={() => E.act('onbskip')}>Skip intro</Text>
-      </Dialog>
-    );
-  }
-  const perks: [string, string][] = [
-    ['All 9 action cards', ' and unlimited matches'], ['10,000 chips', ' to start, plus a daily bonus'], ['Earn chips', ' on every round you play'],
-    ['Unlock looks', ': felts, card backs and dealers'], ['Odds meter', ' when you want a hint'], ['No ads. No subscription.', ''],
-  ];
-  return (
-    <Dialog eyebrow="What you get" title="Everything is free to play">
-      {perks.map((p) => (
-        <View key={p[0]} style={styles.perk}>
-          <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View>
-          <Text style={styles.perkText}><Text style={{ fontWeight: '800' }}>{p[0]}</Text>{p[1]}</Text>
-        </View>
-      ))}
-      <Sub>Need more chips? Optional chip packs are one-time purchases and never required to play.</Sub>
-      <Legal />
-      <Btn kind="gold" label="Deal me in" onPress={() => E.act('onbdone')} />
-      <Btn kind="ghost" label="See chip packs" onPress={() => E.act('open', 'shop')} />
-    </Dialog>
-  );
-}
-
 function Home() {
   return (
     <Dialog eyebrow="Blackjack with action cards" title="Twist 21">
-      <Sub>You against Ava and Rex. First to {E.WIN_POINTS} points.</Sub>
+      <Sub>{getProfile().name ? `Good to see you, ${getProfile().name}. ` : ''}You against Ava and Rex. First to {E.WIN_POINTS} points.</Sub>
       <Gain>{E.tableLine()}</Gain>
       <Btn kind="ghost" label="Choose table" onPress={() => E.act('open', 'table')} />
       {E.dailyReady() ? <Btn kind="ghost" label={`Claim daily bonus · +${E.fmt(E.dailyAmount().amount)}`} onPress={() => E.act('daily')} /> : null}
@@ -255,7 +204,7 @@ function Result() {
   if (!R) return null;
   const final = S.phase === 'matchEnd' && !!S.champ;
   const head = final && S.champ
-    ? (S.champ.human ? 'You win the match' : `${S.champ.name} wins the match`)
+    ? (S.champ.human ? `You win the match, ${displayName()}` : `${S.champ.name} wins the match`)
     : R.winner ? (R.winner.human ? 'You take the round' : `${R.winner.name} takes the round`) : 'No winner this round';
   const earned = S.reward ? S.reward.chips + (S.reward.match || 0) : 0;
   return (
@@ -469,7 +418,8 @@ function TargetRing() {
 
 function Bubble() {
   const pop = useRef(new Animated.Value(1)).current;
-  const say = E.S.say || 'Welcome to the table.';
+  const prof = useProfile();
+  const say = (prof.talk && E.S.say) || (prof.name ? `Welcome to the table, ${prof.name}.` : 'Welcome to the table.');
   useEffect(() => {
     pop.setValue(0.85);
     Animated.timing(pop, { toValue: 1, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
@@ -493,9 +443,14 @@ function Toast() {
 // ---------- the table ----------
 export default function Game() {
   useGame();
+  const profile = useProfile();
   const insets = useSafeAreaInsets();
   const S = E.S, me = S.players[0];
   const busy = useRef(false);
+
+  // Haptic buzz when the player takes a round (respects the onboarding haptics choice).
+  const won = !!(S.result && S.result.winner && S.result.winner.human);
+  useEffect(() => { if (won) tap('win'); }, [won, S.result]);
 
   useEffect(() => {
     if (!initPurchases()) { E.setStoreReady(false); return; }
@@ -525,6 +480,13 @@ export default function Game() {
     }
   };
 
+  // Right after the last onboarding step the chip store opens full screen (closable). Under-18 players skip it.
+  const afterOnboarding = (p: { adult: boolean }) => {
+    if (!p.adult) return;
+    if (E.S.storeState === 'ready') openPaywall();
+    else E.act('open', 'shop');
+  };
+
   if (!me) return <View style={styles.root} />;
 
   const canAct = S.humanTurn && !S.acted && !S.pending;
@@ -541,7 +503,7 @@ export default function Game() {
   else if (S.screen === 'table') overlay = <TablePicker />;
   else if (S.screen === 'menu') overlay = <Menu />;
   else if (S.screen === 'rules') overlay = <Rules />;
-  else if (!E.SAVE.onboarded) overlay = <Onboarding />;
+  else if (!profile.done && !E.SAVE.onboarded) overlay = <Onboarding onFinish={afterOnboarding} />;
   else if (S.phase === 'intro') overlay = <Home />;
   else if (S.phase === 'roundEnd' || S.phase === 'matchEnd') overlay = <Result />;
 
@@ -600,7 +562,7 @@ export default function Game() {
               const ok = canAct && E.valid(me, a.k), A = E.ACTIONS[a.k];
               return (
                 <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={`${A.name}. ${A.desc}`} accessibilityState={{ disabled: !ok }} disabled={!ok}
-                  onPress={() => E.act('card', a.k)} style={({ pressed }) => [styles.acard, !ok && styles.acardOff, pressed && { transform: [{ translateY: -3 }] }]}>
+                  onPress={() => { tap(); E.act('card', a.k); }} style={({ pressed }) => [styles.acard, !ok && styles.acardOff, pressed && { transform: [{ translateY: -3 }] }]}>
                   <ActionIcon k={a.k} size={22} color={ok ? '#260a02' : '#a99bb0'} />
                   <Text style={[styles.acardName, !ok && { color: '#a99bb0' }]}>{A.name}</Text>
                   <Text style={[styles.acardDesc, !ok && { color: '#a99bb0' }]}>{A.desc}</Text>
@@ -629,8 +591,8 @@ export default function Game() {
         </ScrollView>
         <View style={styles.bar}>
           <View style={styles.controls}>
-              <Btn kind="gold" flex label="Hit" disabled={!on} onPress={() => E.act('hit')} />
-              <Btn kind="outline" flex label="Stand" disabled={!on} onPress={() => E.act('stand')} />
+              <Btn kind="gold" flex label="Hit" disabled={!on} onPress={() => { tap('heavy'); E.act('hit'); }} />
+              <Btn kind="outline" flex label="Stand" disabled={!on} onPress={() => { tap(); E.act('stand'); }} />
               <Pressable accessibilityRole="button" accessibilityLabel={`Odds meter, ${E.ODDS_COST} chips`} disabled={!(on && !S.oddsOn)} style={[styles.oddsBtn, !(on && !S.oddsOn) && { opacity: 0.4 }]} onPress={() => E.act('odds')}>
                 <Text style={styles.oddsBtnText}>Odds · {E.ODDS_COST}</Text>
               </Pressable>
