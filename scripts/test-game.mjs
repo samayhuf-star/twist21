@@ -110,6 +110,82 @@ await test('saves written by earlier versions hydrate, only when newer, and ever
   assert.equal(JSON.parse(writes.at(-1)).rev, 13);
 });
 
+await test('finishing onboarding opens the paywall only for players who are not Pro', async () => {
+  const T = await load();
+  T.initMatch();
+  T.act('onbdone');
+  assert.equal(T.SAVE.onboarded, true);
+  assert.equal(T.S.paywall, true);
+  assert.equal(T.S.pro, false);
+  T.act('paywallclose');
+  assert.equal(T.S.paywall, false);
+  const T2 = await load();
+  T2.initMatch();
+  T2.setPro(true);
+  T2.act('onbdone');
+  assert.equal(T2.SAVE.onboarded, true);
+  assert.equal(T2.S.paywall, false);
+  assert.equal(T2.S.pro, true);
+});
+
+await test('Pro includes wardrobe looks and the odds meter without spending chips', async () => {
+  const T = await load();
+  T.S.fast = true;
+  T.initMatch();
+  T.setPro(true);
+  const before = T.SAVE.bank;
+  T.act('item', 'felt', 'violet');
+  assert.equal(T.SAVE.eq.felt, 'violet');
+  assert.equal(T.SAVE.owned.felt.includes('violet'), false);
+  assert.equal(T.equipped('felt'), 'violet');
+  assert.equal(T.SAVE.bank, before);
+  T.setPro(false);
+  assert.equal(T.SAVE.eq.felt, 'emerald');
+  assert.equal(T.equipped('felt'), 'emerald');
+  T.setPro(true);
+  T.S.cur = 0;
+  const done = T.beginRound();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(T.S.humanTurn, true);
+  T.act('odds');
+  assert.equal(T.S.oddsOn, true);
+  assert.equal(T.SAVE.bank, before);
+  T.S.autoHuman = true;
+  T.act('stand');
+  await done;
+});
+
+await test('Pro plans use the four fallback prices and a 7-day trial, and OneSignal stays off until a real id exists', async () => {
+  const cfg = await import('../src/config.ts?fresh=' + Math.random());
+  assert.deepEqual(cfg.PRO_PLANS.map((p) => [p.id, p.product, p.pkg, p.price, p.trialDays]), [
+    ['weekly', 'twist21_pro_weekly', '$rc_weekly', '$2.99', 7],
+    ['monthly', 'twist21_pro_monthly', '$rc_monthly', '$5.99', 7],
+    ['yearly', 'twist21_pro_yearly', '$rc_annual', '$29.99', 7],
+    ['lifetime', 'twist21_pro_lifetime', '$rc_lifetime', '$39.99', 0],
+  ]);
+  const weekly = cfg.PRO_PLANS[0];
+  const life = cfg.PRO_PLANS[3];
+  const trial = cfg.purchaseDisclosure(weekly, true);
+  const once = cfg.purchaseDisclosure(life, false);
+  assert.match(trial, /7-day free trial/);
+  assert.match(trial, /renews automatically/);
+  assert.match(trial, /Apple ID/);
+  assert.match(once, /one-time purchase/i);
+  assert.match(once, /does not renew/);
+  assert.match(once, /no free trial/);
+  assert.match(once, /standard US price/);
+  assert.equal(/medical|diagnos|treatment|artificial intelligence|\bAI\b/i.test(trial + once + cfg.purchaseCta(weekly)), false);
+  assert.equal(cfg.purchaseCta(weekly), 'Start 7-day free trial');
+  assert.equal(cfg.purchaseCta(life), 'Buy lifetime · $39.99');
+  assert.equal(cfg.planDetail(weekly), '7-day free trial, then $2.99/week');
+  assert.equal(cfg.resolveOneSignalAppId('', ''), '');
+  assert.equal(cfg.resolveOneSignalAppId('PENDING', 'abc'), '');
+  assert.equal(cfg.resolveOneSignalAppId('  pending  ', ''), '');
+  assert.equal(cfg.resolveOneSignalAppId('', 'PENDING'), '');
+  assert.equal(cfg.resolveOneSignalAppId('', ' 11111111-2222-3333-4444-555555555555 '), '11111111-2222-3333-4444-555555555555');
+  assert.equal(cfg.resolveOneSignalAppId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'PENDING'), 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+});
+
 await test('table boots: the boot is taken at the start and the pot is three boots', async () => {
   const T = await load();
   T.S.fast = true; T.S.autoHuman = true;

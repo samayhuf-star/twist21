@@ -6,7 +6,8 @@ import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 're
 
 import * as E from './engineTypes';
 import type { ActionKind, Card as CardT, LookKind, Player } from './engineTypes';
-import { initPurchases, loadOffers, restore, showChipPaywall } from './purchases';
+import Paywall from './Paywall';
+import { initPurchases, loadOffers, refreshPro, restore, showChipPaywall, subscribePro } from './purchases';
 
 const C = {
   ink: '#0b1a14', rail: '#3a2216', rail2: '#5b3a22', gold: '#e8c46a', gold2: '#b8893a', paper: '#f6f0e2', paperInk: '#1a1510',
@@ -69,7 +70,7 @@ function PlayingCard({ card, down, big, peeked, mine, order }: { card: CardT; do
     ],
   };
   if (down) {
-    const [b1, b2] = BACK[E.SAVE.eq.back] ?? BACK.classic;
+    const [b1, b2] = BACK[E.equipped('back')] ?? BACK.classic;
     return (
       <Animated.View accessible accessibilityRole="image" accessibilityLabel="Face-down card" style={[styles.card, { width: w, height: h, backgroundColor: b1, borderWidth: 2, borderColor: C.paper }, style]}>
         <View style={[styles.backStripe, { backgroundColor: b2 }]} />
@@ -217,7 +218,7 @@ function Onboarding() {
   }
   const perks: [string, string][] = [
     ['All 9 action cards', ' and unlimited matches'], ['10,000 chips', ' to start, plus a daily bonus'], ['Earn chips', ' on every round you play'],
-    ['Unlock looks', ': felts, card backs and dealers'], ['Odds meter', ' when you want a hint'], ['No ads. No subscription.', ''],
+    ['Unlock looks', ': felts, card backs and dealers'], ['Odds meter', ' when you want a hint'], ['No ads', '. The card game stays free to play.'],
   ];
   return (
     <Dialog eyebrow="What you get" title="Everything is free to play">
@@ -227,10 +228,9 @@ function Onboarding() {
           <Text style={styles.perkText}><Text style={{ fontWeight: '800' }}>{p[0]}</Text>{p[1]}</Text>
         </View>
       ))}
-      <Sub>Need more chips? Optional chip packs are one-time purchases and never required to play.</Sub>
+      <Sub>Optional chip packs are one-time purchases. Twist 21 Pro is optional and is shown next. Weekly, Monthly and Yearly include a 7-day free trial.</Sub>
       <Legal />
-      <Btn kind="gold" label="Deal me in" onPress={() => E.act('onbdone')} />
-      <Btn kind="ghost" label="See chip packs" onPress={() => E.act('open', 'shop')} />
+      <Btn kind="gold" label="Continue" onPress={() => E.act('onbdone')} />
     </Dialog>
   );
 }
@@ -243,6 +243,7 @@ function Home() {
       <Btn kind="ghost" label="Choose table" onPress={() => E.act('open', 'table')} />
       {E.dailyReady() ? <Btn kind="ghost" label={`Claim daily bonus · +${E.fmt(E.dailyAmount().amount)}`} onPress={() => E.act('daily')} /> : null}
       <Btn kind="gold" label="Deal me in" onPress={() => E.act('start')} />
+      {E.S.pro ? null : <Btn kind="ghost" label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
       <Btn kind="ghost" left label="Wardrobe" onPress={() => E.act('open', 'wardrobe')} />
       <Btn kind="ghost" left label="How to play" onPress={() => E.act('open', 'rules')} />
       <Legal />
@@ -292,7 +293,7 @@ function Shop({ onPaywall, onRestore }: { onPaywall: () => void; onRestore: () =
     <Dialog eyebrow="Chip shop" title="Get more chips">
       <Sub>
         You have <Gain>{E.fmt(E.SAVE.bank)}</Gain> chips. Chips are for table boots, looks and the odds meter. Free practice needs no chips.
-        Chips have no cash value and cannot be cashed out. One-time purchases, no subscription.
+        Chips have no cash value and cannot be cashed out. Chip packs are one-time purchases and do not renew.
       </Sub>
       {note ? <Sub>{note}</Sub> : null}
       <Btn kind="gold" label="See chip packs" disabled={!ready} onPress={onPaywall} />
@@ -309,12 +310,12 @@ function Wardrobe() {
       <Text style={styles.eyebrow}>{title}</Text>
       <View style={styles.grid}>
         {E.CATALOG[kind].map((it) => {
-          const own = E.SAVE.owned[kind].indexOf(it.id) >= 0, on = E.SAVE.eq[kind] === it.id;
+          const own = E.SAVE.owned[kind].indexOf(it.id) >= 0, on = E.equipped(kind) === it.id;
           return (
             <Pressable key={it.id} accessibilityRole="button" style={[styles.tile, on && styles.tileOn]} onPress={() => E.act('item', kind, it.id)}>
               <View style={[styles.swatch, { backgroundColor: it.sw }]} />
               <Text style={styles.tileName}>{it.name}</Text>
-              <Text style={styles.tileSmall}>{on ? 'In use' : own ? 'Tap to use' : `${E.fmt(it.cost)} chips`}</Text>
+              <Text style={styles.tileSmall}>{on ? 'In use' : own ? 'Tap to use' : E.S.pro ? 'Included with Pro' : `${E.fmt(it.cost)} chips`}</Text>
             </Pressable>
           );
         })}
@@ -380,6 +381,7 @@ function Menu() {
     <Dialog eyebrow="Menu" title="Twist 21">
       <Btn kind="ghost" left label={`Table · ${E.SAVE.boot > 0 ? `${E.fmt(E.SAVE.boot)} boot` : 'practice'}`} onPress={() => E.act('open', 'table')} />
       <Btn kind="ghost" left label="Chip shop" onPress={() => E.act('open', 'shop')} />
+      {E.S.pro ? <Sub>Twist 21 Pro is unlocked on this Apple ID.</Sub> : <Btn kind="ghost" left label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
       <Btn kind="ghost" left label="Wardrobe" onPress={() => E.act('open', 'wardrobe')} />
       <Btn kind="ghost" left label="Stats" onPress={() => E.act('open', 'stats')} />
       <Btn kind="ghost" left label="How to play" onPress={() => E.act('open', 'rules')} />
@@ -418,7 +420,7 @@ function Rules() {
 
 // ---------- table chrome ----------
 function Felt() {
-  const [f1, f2] = FELT[E.SAVE.eq.felt] ?? FELT.emerald;
+  const [f1, f2] = FELT[E.equipped('felt')] ?? FELT.emerald;
   return (
     <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
       <Defs>
@@ -432,7 +434,7 @@ function Felt() {
 }
 
 function DealerFace() {
-  const d = DEALER[E.SAVE.eq.dealer] ?? DEALER.dee;
+  const d = DEALER[E.equipped('dealer')] ?? DEALER.dee;
   return (
     <Svg width={86} height={86} viewBox="0 0 120 120">
       <Path d="M10 120c0-26 22-40 50-40s50 14 50 40z" fill={d.vest} />
@@ -498,8 +500,11 @@ export default function Game() {
   const busy = useRef(false);
 
   useEffect(() => {
-    if (!initPurchases()) { E.setStoreReady(false); return; }
+    const unsub = subscribePro((on) => E.setPro(on));
+    if (!initPurchases()) { E.setStoreReady(false); return unsub; }
+    refreshPro().catch(() => {});
     loadOffers().then((offers) => E.setOffers(offers)).catch(() => E.setStoreReady(false));
+    return unsub;
   }, []);
 
   const openPaywall = async () => {
@@ -518,8 +523,10 @@ export default function Game() {
   };
   const doRestore = async () => {
     try {
-      await restore();
-      Alert.alert('Restore complete', 'Chip packs are consumable, so they are not restored. Your saved chips stay on this device.');
+      const proNow = await restore();
+      Alert.alert('Restore complete', proNow
+        ? 'Twist 21 Pro is restored on this Apple ID. Chip packs are consumable, so they are not restored. Your saved chips stay on this device.'
+        : 'Chip packs are consumable, so they are not restored. Your saved chips stay on this device.');
     } catch (err) {
       Alert.alert('Restore failed', err instanceof Error ? err.message : 'Please try again.');
     }
@@ -532,16 +539,17 @@ export default function Game() {
   const targets = S.pending ? E.targetsFor(me, S.pending.k) ?? [] : [];
   const odds = S.oddsOn && on ? (E.total(me) >= S.target ? 'Already on target.' : `Bust chance if you hit: about ${E.bustRisk(me)}%`) : '';
   const order = S.dir === 1 ? 'You → Ava → Rex' : 'You → Rex → Ava';
-  const [b1] = BACK[E.SAVE.eq.back] ?? BACK.classic;
+  const [b1] = BACK[E.equipped('back')] ?? BACK.classic;
 
   let overlay: React.ReactNode = null;
-  if (S.screen === 'shop') overlay = <Shop onPaywall={openPaywall} onRestore={doRestore} />;
+  if (!E.SAVE.onboarded) overlay = <Onboarding />;
+  else if (S.paywall && !S.pro) overlay = <Paywall onClose={() => E.act('paywallclose')} />;
+  else if (S.screen === 'shop') overlay = <Shop onPaywall={openPaywall} onRestore={doRestore} />;
   else if (S.screen === 'wardrobe') overlay = <Wardrobe />;
   else if (S.screen === 'stats') overlay = <Stats />;
   else if (S.screen === 'table') overlay = <TablePicker />;
   else if (S.screen === 'menu') overlay = <Menu />;
   else if (S.screen === 'rules') overlay = <Rules />;
-  else if (!E.SAVE.onboarded) overlay = <Onboarding />;
   else if (S.phase === 'intro') overlay = <Home />;
   else if (S.phase === 'roundEnd' || S.phase === 'matchEnd') overlay = <Result />;
 
@@ -631,8 +639,8 @@ export default function Game() {
           <View style={styles.controls}>
               <Btn kind="gold" flex label="Hit" disabled={!on} onPress={() => E.act('hit')} />
               <Btn kind="outline" flex label="Stand" disabled={!on} onPress={() => E.act('stand')} />
-              <Pressable accessibilityRole="button" accessibilityLabel={`Odds meter, ${E.ODDS_COST} chips`} disabled={!(on && !S.oddsOn)} style={[styles.oddsBtn, !(on && !S.oddsOn) && { opacity: 0.4 }]} onPress={() => E.act('odds')}>
-                <Text style={styles.oddsBtnText}>Odds · {E.ODDS_COST}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={S.pro ? 'Odds meter, included with Pro' : `Odds meter, ${E.ODDS_COST} chips`} disabled={!(on && !S.oddsOn)} style={[styles.oddsBtn, !(on && !S.oddsOn) && { opacity: 0.4 }]} onPress={() => E.act('odds')}>
+                <Text style={styles.oddsBtnText}>{S.pro ? 'Odds' : `Odds · ${E.ODDS_COST}`}</Text>
               </Pressable>
             </View>
             {odds ? <Text style={styles.odds}>{odds}</Text> : null}

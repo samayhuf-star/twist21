@@ -846,7 +846,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
     return dlg('<p class="eyebrow">What you get</p><h2 id="ovt">Everything is free to play</h2><ul class="perks">' +
       tick('<strong>All 9 action cards</strong> and unlimited matches') + tick('<strong>10,000 chips</strong> to start, plus a daily bonus') +
       tick('<strong>Earn chips</strong> on every round you play') + tick('<strong>Unlock looks</strong>: felts, card backs and dealers') +
-      tick('<strong>Odds meter</strong> when you want a hint') + tick('No ads. No subscription.') + '</ul>' +
+      tick('<strong>Odds meter</strong> when you want a hint') + tick('No ads. The card game stays free to play.') + '</ul>' +
       '<p class="sub">Need more chips? Optional chip packs are one-time purchases and never required to play.</p>' + legalHTML() +
       '<button id="primary" class="btn gold" data-act="onbdone">Deal me in</button><button class="btn ghost" data-act="shop">See chip packs</button>');
   }
@@ -883,7 +883,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
       : S.storeState === 'ready' ? ''
       : S.storeState === 'unavailable' ? '<p class="sub">Chip packs are unavailable right now. Check your connection and try again later. You can keep playing.</p>'
       : '<p class="sub">Connecting to the App Store…</p>';
-    return dlg('<p class="eyebrow">Chip shop</p><h2 id="ovt">Get more chips</h2><p class="sub">You have <strong class="gain">' + fmt(SAVE.bank) + '</strong> chips. Chips are for table boots, looks and the odds meter. Free practice needs no chips. Chips have no cash value and cannot be cashed out. One-time purchases, no subscription.</p>' + note +
+    return dlg('<p class="eyebrow">Chip shop</p><h2 id="ovt">Get more chips</h2><p class="sub">You have <strong class="gain">' + fmt(SAVE.bank) + '</strong> chips. Chips are for table boots, looks and the odds meter. Free practice needs no chips. Chips have no cash value and cannot be cashed out. Chip packs are one-time purchases and do not renew.</p>' + note +
       '<div class="packs">' + packs + '</div><button class="btn ghost" data-act="restore">Restore purchases</button>' + legalHTML() + '<button class="btn stand" data-act="close">Back to the table</button>');
   }
   function wardrobeHTML() {

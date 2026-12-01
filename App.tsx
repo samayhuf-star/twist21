@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import Game from './src/Game';
 import { hydrate, initMatch, setSaveHook } from './src/engineTypes';
+import { initPush } from './src/push';
 
 const BG = '#0b1a14';
 // The game save (chips, unlocks, stats). Same key and JSON as earlier versions, so an update keeps every chip.
@@ -15,6 +16,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    initPush();
     let alive = true;
     AsyncStorage.getItem(SAVE_KEY)
       .catch(() => null)
