@@ -184,6 +184,13 @@ await test('Pro plans use the four fallback prices and a 7-day trial, and OneSig
   assert.equal(cfg.resolveOneSignalAppId('', 'PENDING'), '');
   assert.equal(cfg.resolveOneSignalAppId('', ' 11111111-2222-3333-4444-555555555555 '), '11111111-2222-3333-4444-555555555555');
   assert.equal(cfg.resolveOneSignalAppId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'PENDING'), 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+  const onesignalAppId = '72007b9b-05de-41f0-9b0f-596a1a006699';
+  const appJson = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
+  const easJson = JSON.parse(readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
+  assert.equal(appJson.expo.extra.oneSignalAppId, onesignalAppId);
+  assert.equal(easJson.build.production.env.EXPO_PUBLIC_ONESIGNAL_APP_ID, onesignalAppId);
+  assert.equal(cfg.resolveOneSignalAppId(undefined, onesignalAppId), onesignalAppId);
+  assert.equal(/PENDING/i.test(appJson.expo.extra.oneSignalAppId), false);
 });
 
 await test('table boots: the boot is taken at the start and the pot is three boots', async () => {
