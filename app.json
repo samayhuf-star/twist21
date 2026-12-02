@@ -53,13 +53,7 @@
           "imageWidth": 200
         }
       ],
-      "expo-status-bar",
-      [
-        "onesignal-expo-plugin",
-        {
-          "mode": "production"
-        }
-      ]
+      "expo-status-bar"
     ],
     "owner": "krosz",
     "extra": {
