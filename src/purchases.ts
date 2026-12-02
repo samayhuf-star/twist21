@@ -99,6 +99,38 @@ export function customerIsPro(info: CustomerInfo): boolean {
   return info.nonSubscriptionTransactions.some((tx) => tx.productIdentifier === LIFETIME_PRODUCT);
 }
 
+/** True when this Apple ID already owns Lifetime, so there is nothing more to offer. */
+export function customerHasLifetime(info: CustomerInfo): boolean {
+  return info.nonSubscriptionTransactions.some((tx) => tx.productIdentifier === LIFETIME_PRODUCT);
+}
+
+/** For a member on a weekly, monthly or yearly plan: the Lifetime plan to offer, or null. */
+export async function lifetimeUpgrade(): Promise<LivePlan | null> {
+  if (!configured) return null;
+  try {
+    const info = await Purchases.getCustomerInfo();
+    if (!customerIsPro(info) || customerHasLifetime(info)) return null;
+  } catch {
+    return null;
+  }
+  const plan = (await loadProPlans()).find((p) => p.id === 'lifetime');
+  return plan && (plan.pkgRef || plan.productRef) ? plan : null;
+}
+
+/** Lifetime is bought outright; the Pro check alone can't tell it apart from an active plan. */
+export async function buyLifetime(plan: LivePlan): Promise<BuyResult> {
+  if (!configured || (!plan.pkgRef && !plan.productRef)) return 'unavailable';
+  try {
+    const result = plan.pkgRef
+      ? await Purchases.purchasePackage(plan.pkgRef)
+      : await Purchases.purchaseStoreProduct(plan.productRef!);
+    emitPro(customerIsPro(result.customerInfo));
+    return customerHasLifetime(result.customerInfo) ? 'ok' : 'error';
+  } catch (e) {
+    return cancelled(e) ? 'cancelled' : 'error';
+  }
+}
+
 export async function refreshPro(): Promise<boolean> {
   if (!configured) return false;
   try {
