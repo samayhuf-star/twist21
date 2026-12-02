@@ -56,7 +56,8 @@ function readSave(raw) {
     var have = o.owned && Array.isArray(o.owned[kind]) ? o.owned[kind].filter(function (id) { return ids.indexOf(id) >= 0; }) : [];
     if (have.indexOf(ids[0]) < 0) have.unshift(ids[0]);
     out.owned[kind] = have;
-    out.eq[kind] = o.eq && have.indexOf(o.eq[kind]) >= 0 ? o.eq[kind] : ids[0];
+    // A Pro look can be equipped without being owned. Keep any real catalog id; the table hides it when Pro is off.
+    out.eq[kind] = o.eq && ids.indexOf(o.eq[kind]) >= 0 ? o.eq[kind] : ids[0];
   });
   ['matches', 'wins', 'rounds', 'roundWins', 'streak', 'best', 'earned'].forEach(function (k) { out.stats[k] = count(o.stats && o.stats[k]); });
   out.boot = TABLES.indexOf(Number(o.boot)) >= 0 ? Number(o.boot) : (o.boot === 0 ? 0 : 100);
@@ -472,7 +473,7 @@ function bustRisk(me) {
 
 
 // ---------- state additions ----------
-S.say = ''; S.screen = null; S.stake = 0; S.potWon = 0; S.oddsOn = false; S.offers = {}; S.storeReady = false; S.storeState = 'loading'; S.buying = ''; S.onb = 0; S.reward = null;
+S.say = ''; S.screen = null; S.stake = 0; S.potWon = 0; S.oddsOn = false; S.offers = {}; S.storeReady = false; S.storeState = 'loading'; S.buying = ''; S.onb = 0; S.reward = null; S.paywall = false; S.pro = false; S.welcomeBonus = false;
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function say(k) { var l = SAYS[k]; if (!l) return; S.say = pick(l); }
 function fmt(n) { return Number(n).toLocaleString('en-US'); }
@@ -506,18 +507,26 @@ function dailyReady() { return SAVE.daily.last !== today(); }
 function claimDaily() {
   var d = dailyAmount(); SAVE.daily = { last: today(), streak: d.streak }; gain(d.amount); toast('+' + fmt(d.amount) + ' chips. See you tomorrow.');
 }
+function equipped(kind) {
+  var id = SAVE.eq[kind];
+  if (S.pro || SAVE.owned[kind].indexOf(id) >= 0) return id;
+  return SAVE.owned[kind][0];
+}
 function buyItem(kind, id) {
   var it = CATALOG[kind].filter(function (x) { return x.id === id; })[0]; if (!it) return;
-  if (SAVE.owned[kind].indexOf(id) < 0) {
-    if (SAVE.bank < it.cost) { toast('Not enough chips yet. Play a round or open the shop.'); return; }
-    gain(-it.cost); SAVE.owned[kind].push(id); toast(it.name + ' unlocked.');
-  }
+  if (SAVE.owned[kind].indexOf(id) >= 0) { SAVE.eq[kind] = id; persist(); return; }
+  if (S.pro) { SAVE.eq[kind] = id; persist(); toast(it.name + ' is in use with Pro.'); return; }
+  if (SAVE.bank < it.cost) { toast('Not enough chips yet. Play a round or open the shop.'); return; }
+  gain(-it.cost); SAVE.owned[kind].push(id); toast(it.name + ' unlocked.');
   SAVE.eq[kind] = id; persist();
 }
 function useOdds() {
   if (!S.humanTurn || S.pending || S.oddsOn) return;
-  if (SAVE.bank < ODDS_COST) { toast('Odds cost ' + ODDS_COST + ' chips. Open the shop for more.'); return; }
-  gain(-ODDS_COST); S.oddsOn = true;
+  if (!S.pro) {
+    if (SAVE.bank < ODDS_COST) { toast('Odds cost ' + ODDS_COST + ' chips. Open the shop for more.'); return; }
+    gain(-ODDS_COST);
+  }
+  S.oddsOn = true;
 }
 function statusText() {
   if (S.phase === 'intro') return 'Ready when you are.';
@@ -560,8 +569,34 @@ function act(a, arg, arg2) {
   else if (a === 'item') { buyItem(arg, arg2); render(); }
   else if (a === 'onbnext') { S.onb++; render(); }
   else if (a === 'onbskip') { S.onb = S.onbLen; render(); }
-  else if (a === 'onbdone') { SAVE.onboarded = true; persist(); if (dailyReady()) claimDaily(); render(); }
+  else if (a === 'onbdone') {
+    SAVE.onboarded = true; persist();
+    if (S.pro) { if (dailyReady()) claimDaily(); S.paywall = false; }
+    else { S.paywall = true; S.welcomeBonus = true; }
+    render();
+  }
+  else if (a === 'paywall') { if (!S.pro) { S.paywall = true; render(); } }
+  else if (a === 'paywallclose') {
+    S.paywall = false;
+    if (S.welcomeBonus) { S.welcomeBonus = false; if (dailyReady()) claimDaily(); }
+    render();
+  }
   else if (a === 'buying') { S.buying = 'paywall'; render(); }
+}
+function setPro(on) {
+  S.pro = !!on;
+  if (!S.pro) {
+    var changed = false;
+    ['felt', 'back', 'dealer'].forEach(function (kind) {
+      if (SAVE.owned[kind].indexOf(SAVE.eq[kind]) < 0) { SAVE.eq[kind] = SAVE.owned[kind][0]; changed = true; }
+    });
+    if (changed) persist();
+  }
+  if (S.pro && S.paywall) {
+    S.paywall = false;
+    if (S.welcomeBonus) { S.welcomeBonus = false; if (dailyReady()) claimDaily(); }
+  }
+  render();
 }
 function grantPack(id) {
   var p = PACKS.filter(function (x) { return x.id === id; })[0]; if (!p) return false;
@@ -577,7 +612,7 @@ function buyDone() { S.buying = ''; render(); }
 export {
 S, SAVE, PACKS, CATALOG, REWARD, TABLES, SEATS, ODDS_COST, ACTIONS, ORDER, WIN_POINTS, NAMES,
 PRIVACY_URL, TERMS_URL, SUPPORT_URL,
-subscribe, version, act, grantPack, setOffers, setStoreReady, buyDone, hydrate, readSave, setSaveHook,
+subscribe, version, act, grantPack, setOffers, setStoreReady, setPro, equipped, buyDone, hydrate, readSave, setSaveHook,
 initMatch, beginRound, nextRound, total, visTotal, active, idxOf, valid, targetsFor, bustRisk, fmt,
 statusText, tableLine, dailyReady, dailyAmount, buyItem, claimDaily,
 };

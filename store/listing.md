@@ -6,7 +6,7 @@ Status: DRAFT. Not submitted. Submit only when Samay says so.
 **Category:** Games → Card (secondary: Games → Strategy)
 **Age rating:** 17+ (Simulated Gambling answered "Frequent/Intense": blackjack-style play with virtual chips; no real money, no cash-out)
 **Copyright:** 2026 Samay Vashsht
-**Price:** Free, with consumable in-app chip packs
+**Price:** Free, with optional Twist 21 Pro (subscription or lifetime) and consumable chip packs
 **SKU:** twist21 · **Bundle ID:** com.samay.twist21 · **Apple ID:** 6833334755 · **Version:** 1.1.0
 **EULA:** Apple standard EULA
 
@@ -42,7 +42,8 @@ Skip, Peek, Trim, Shield, Reverse, Swap, Force Hit and two cards that move the t
 CHIPS
 - Start with 10,000 free chips and claim a daily bonus
 - Spend chips on table boots, the odds meter, and looks in the Wardrobe
-- Need more? Optional chip packs are one-time purchases, not subscriptions
+- Need more chips? Optional chip packs are one-time purchases, not subscriptions
+- Twist 21 Pro is optional. Weekly, Monthly and Yearly each include a 7-day free trial and then renew automatically. Lifetime is a one-time purchase. The card game stays free either way
 
 Chips are virtual game currency with no cash value. They cannot be cashed out or exchanged for real money or prizes. Twist 21 does not offer real-money gambling, and playing it does not teach or guarantee success at real-money gambling.
 
@@ -52,7 +53,19 @@ Terms of Use (Apple Standard EULA): https://samayhuf-star.github.io/app-legal/tw
 Privacy Policy: https://samayhuf-star.github.io/app-legal/twist21/privacy/
 Support: https://samayhuf-star.github.io/app-legal/twist21/support/
 
-## In-app purchases (consumable, all must exist in ASC and RevenueCat offering "chips")
+## In-app purchases
+
+### Twist 21 Pro (RevenueCat entitlement `pro`, offering `pro`)
+| Product ID | Package | Price | Trial |
+|---|---|---|---|
+| twist21_pro_weekly | `$rc_weekly` | $2.99/week | 7-day free trial |
+| twist21_pro_monthly | `$rc_monthly` | $5.99/month | 7-day free trial |
+| twist21_pro_yearly | `$rc_annual` | $29.99/year | 7-day free trial |
+| twist21_pro_lifetime | `$rc_lifetime` | $39.99 once | none |
+
+Shown automatically after onboarding for anyone who is not Pro, and again from Menu or the home screen. Close, Restore Purchases, Terms of Use and Privacy Policy are on that screen. The paywall uses the App Store price when RevenueCat returns it, and these US prices until then.
+
+### Chip packs (consumable, RevenueCat offering "chips")
 | Product ID | Chips | Price |
 |---|---|---|
 | twist21_chips_12k | 12,000 | $1.99 |
@@ -60,7 +73,7 @@ Support: https://samayhuf-star.github.io/app-legal/twist21/support/
 | twist21_chips_100k | 100,000 | $9.99 |
 | twist21_chips_250k | 250,000 | $19.99 |
 | twist21_chips_600k | 600,000 | $49.99 |
-Review screenshot: paywall/shop screen. Retire twist21_premium (not referenced by this build).
+Review screenshot: Pro paywall. Retire twist21_premium (not referenced by this build).
 
 ## Screenshots (real captures, 1290x2796, no alpha)
 store/screenshots/01-home, 02-table, 03-your-turn, 04-action-card. No prices shown. (Add 1-2 more before submitting if wanted.)

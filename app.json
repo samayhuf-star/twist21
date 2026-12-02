@@ -13,7 +13,10 @@
       "supportsTablet": false,
       "buildNumber": "12",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -50,15 +53,22 @@
           "imageWidth": 200
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "onesignal-expo-plugin",
+        {
+          "mode": "production"
+        }
+      ]
     ],
     "owner": "krosz",
     "extra": {
       "eas": {
         "projectId": "e6c67df9-7554-4765-94ef-9a3847b58e39"
       },
-      "privacyPolicyUrl": "https://samayhuf-star.github.io/app-legal/twist21/privacy/"
+      "privacyPolicyUrl": "https://samayhuf-star.github.io/app-legal/twist21/privacy/",
+      "oneSignalAppId": "72007b9b-05de-41f0-9b0f-596a1a006699"
     },
-    "description": "Twist 21 is blackjack with action cards. Free to play, with optional chip packs."
+    "description": "Twist 21 is blackjack with action cards. Free to play, with optional Twist 21 Pro and chip packs."
   }
 }

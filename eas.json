@@ -20,7 +20,8 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_RC_IOS_KEY": "appl_YONaBJmFzKowbVdhqLpPxEZKGWl"
+        "EXPO_PUBLIC_RC_IOS_KEY": "appl_YONaBJmFzKowbVdhqLpPxEZKGWl",
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "72007b9b-05de-41f0-9b0f-596a1a006699"
       }
     },
     "simulator": {
