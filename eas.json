@@ -29,6 +29,15 @@
       "ios": {
         "simulator": true
       }
+    },
+    "screenshots": {
+      "extends": "production",
+      "environment": "production",
+      "distribution": "internal",
+      "autoIncrement": false,
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
