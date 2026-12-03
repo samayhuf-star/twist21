@@ -7,7 +7,7 @@ import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 're
 import * as E from './engineTypes';
 import type { ActionKind, Card as CardT, LookKind, Player } from './engineTypes';
 import Paywall from './Paywall';
-import { initPurchases, loadOffers, refreshPro, restore, showChipPaywall, subscribePro } from './purchases';
+import { buyLifetime, initPurchases, lifetimeUpgrade, loadOffers, refreshPro, restore, showChipPaywall, subscribePro, type LivePlan } from './purchases';
 
 const C = {
   ink: '#0b1a14', rail: '#3a2216', rail2: '#5b3a22', gold: '#e8c46a', gold2: '#b8893a', paper: '#f6f0e2', paperInk: '#1a1510',
@@ -376,12 +376,37 @@ function Stats() {
   );
 }
 
+// Members on a weekly, monthly or yearly plan can switch to Lifetime here. Hidden for everyone else.
+function LifetimeOffer() {
+  const [plan, setPlan] = useState<LivePlan | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    lifetimeUpgrade().then((p) => { if (alive) setPlan(p); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  if (!plan) return null;
+  const onBuy = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await buyLifetime(plan);
+    setBusy(false);
+    if (result === 'ok') {
+      setPlan(null);
+      Alert.alert('Lifetime unlocked', 'Twist 21 Pro is yours for good. Cancel your current plan in Settings so it does not renew.');
+    } else if (result === 'unavailable') Alert.alert('App Store unavailable', 'Please try again later.');
+    else if (result === 'error') Alert.alert('Purchase not completed', 'Nothing was charged. Please try again.');
+  };
+  return <Btn kind="gold" label={busy ? 'Please wait…' : `Get Lifetime, one payment · ${plan.price}`} disabled={busy} onPress={onBuy} />;
+}
+
 function Menu() {
   return (
     <Dialog eyebrow="Menu" title="Twist 21">
       <Btn kind="ghost" left label={`Table · ${E.SAVE.boot > 0 ? `${E.fmt(E.SAVE.boot)} boot` : 'practice'}`} onPress={() => E.act('open', 'table')} />
       <Btn kind="ghost" left label="Chip shop" onPress={() => E.act('open', 'shop')} />
       {E.S.pro ? <Sub>Twist 21 Pro is unlocked on this Apple ID.</Sub> : <Btn kind="ghost" left label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
+      {E.S.pro ? <LifetimeOffer /> : null}
       <Btn kind="ghost" left label="Wardrobe" onPress={() => E.act('open', 'wardrobe')} />
       <Btn kind="ghost" left label="Stats" onPress={() => E.act('open', 'stats')} />
       <Btn kind="ghost" left label="How to play" onPress={() => E.act('open', 'rules')} />

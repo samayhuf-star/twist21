@@ -1,9 +1,12 @@
-// Full-screen Twist 21 Pro paywall. All four plans, with a close path that leaves the free game.
+// Full-screen Twist 21 Pro paywall. Weekly, monthly and yearly, with a close path that leaves the free game.
+// Lifetime is offered only to members who already pay, from the Menu.
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { planDetail, type PlanId, PRIVACY_URL, PRO_PLANS, purchaseCta, purchaseDisclosure, TERMS_URL } from './config';
+
+const FIRST_PLANS = PRO_PLANS.filter((p) => p.id !== 'lifetime');
 import { buyPro, loadProPlans, restore, type LivePlan } from './purchases';
 
 const C = {
@@ -19,13 +22,13 @@ const PERKS = [
 
 export default function Paywall({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  const [plans, setPlans] = useState<LivePlan[]>(() => PRO_PLANS.map((p) => ({ ...p, live: false })));
+  const [plans, setPlans] = useState<LivePlan[]>(() => FIRST_PLANS.map((p) => ({ ...p, live: false })));
   const [sel, setSel] = useState<PlanId>('yearly');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    loadProPlans().then((list) => { if (alive) setPlans(list); }).catch(() => {});
+    loadProPlans().then((list) => { if (alive) setPlans(list.filter((p) => p.id !== 'lifetime')); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 
