@@ -1,0 +1,134 @@
+# Twist 21 1.1.0 (17): TestFlight archive on free GitHub Mac runners.
+# No EAS cloud build. Never merge this branch to main.
+name: Twist 21 build 17
+
+on:
+  push:
+    branches:
+      - 'fix/rc-entitlement-ids'
+  workflow_dispatch:
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+  CI: "1"
+  EXPO_PUBLIC_ONESIGNAL_APP_ID: "72007b9b-05de-41f0-9b0f-596a1a006699"
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 110
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_PUBLIC_RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
+      BUILD_NUMBER: "17"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID EXPO_PUBLIC_RC_IOS_KEY; do [ -n "${!n}" ] || { echo "::error::missing $n"; exit 1; }; done
+      - name: Select Xcode
+        run: |
+          for x in 26.6 26.5 26.4.1 26.4; do if [ -d /Applications/Xcode_$x.app ]; then sudo xcode-select -s /Applications/Xcode_$x.app; break; fi; done
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Drop the OneSignal notification extension, keep push entitlement
+        run: |
+          node -e '
+            const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));
+            a.expo.plugins=a.expo.plugins.filter(p=>!(p==="onesignal-expo-plugin"||(Array.isArray(p)&&p[0]==="onesignal-expo-plugin")));
+            a.expo.ios.entitlements=Object.assign({},a.expo.ios.entitlements,{"aps-environment":"production"});
+            a.expo.ios.infoPlist=Object.assign({},a.expo.ios.infoPlist,{UIBackgroundModes:["remote-notification"]});
+            a.expo.ios.buildNumber=process.env.BUILD_NUMBER;
+            fs.writeFileSync("app.json",JSON.stringify(a,null,2));'
+      - name: Prebuild
+        run: npx expo prebuild -p ios --clean --non-interactive
+      - name: Write ASC key
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"; printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive
+        run: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "ios/$SCHEME/Info.plist"
+          xcodebuild archive -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/archive.log" 2>&1 || {
+              grep -E "error:|Signing|provisioning" "$RUNNER_TEMP/archive.log" | sort -u | head -n 60; tail -n 60 "$RUNNER_TEMP/archive.log"; exit 1; }
+          tail -n 10 "$RUNNER_TEMP/archive.log"
+      - name: Install distribution cert and profile
+        env:
+          DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+          DIST_P12_PASS: ${{ secrets.DIST_P12_PASS }}
+          TW_PROFILE_B64: ${{ secrets.TW_PROFILE_B64 }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/sign.keychain-db"; KP="$(uuidgen)"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          echo "$DIST_P12_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -P "$DIST_P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$TW_PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/tw.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/tw.mobileprovision" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/tw.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/dist.p12"
+      - name: Export IPA (manual signing)
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>com.samay.twist21</key><string>${PROFILE_UUID}</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" 2>&1 | tail -n 40
+          ls -la "$RUNNER_TEMP/export"
+      - name: Upload to TestFlight
+        run: |
+          set -o pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          cp "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" "$HOME/.appstoreconnect/private_keys/"
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tail -n 30
+          rm -rf "$HOME/.appstoreconnect/private_keys"
+      - name: Save Info.plist and entitlements
+        if: always()
+        run: |
+          mkdir -p meta
+          A="$RUNNER_TEMP/app.xcarchive/Products/Applications"
+          [ -d "$A" ] && for app in "$A"/*.app; do plutil -convert xml1 -o meta/Info.plist "$app/Info.plist"; codesign -d --entitlements :- "$app" > meta/entitlements.plist 2>/dev/null; find "$app" -name 'PrivacyInfo.xcprivacy' > meta/privacy-manifests.txt; done || true
+          git rev-parse HEAD > meta/commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twist21-tf-meta-1.1.0-b17
+          path: meta
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
