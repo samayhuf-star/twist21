@@ -13,10 +13,10 @@ export const CHIP_PACKS: Record<string, number> = {
 
 export const OFFERING_ID = 'chips';
 
-// Twist 21 Pro. Entitlement id in RevenueCat is "pro". Package ids are RevenueCat's standard ones
+// Twist 21 Pro. Entitlement id in RevenueCat is "premium". Package ids are RevenueCat's standard ones
 // ($rc_annual is the yearly package). Product ids are the App Store / Play products to attach.
-export const PRO_ENTITLEMENT = 'pro';
-export const PRO_OFFERING_ID = 'pro';
+export const PRO_ENTITLEMENT = 'premium';
+export const PRO_OFFERING_ID = 'pass';
 
 export type PlanId = 'weekly' | 'monthly' | 'yearly' | 'lifetime';
 
@@ -33,10 +33,10 @@ export type ProPlan = {
 
 // Fallback display prices used until the store returns a localized priceString.
 export const PRO_PLANS: ProPlan[] = [
-  { id: 'weekly', product: 'twist21_pro_weekly', pkg: '$rc_weekly', title: 'Weekly', price: '$2.99', per: '/week', trialDays: 7 },
-  { id: 'monthly', product: 'twist21_pro_monthly', pkg: '$rc_monthly', title: 'Monthly', price: '$5.99', per: '/month', trialDays: 7 },
-  { id: 'yearly', product: 'twist21_pro_yearly', pkg: '$rc_annual', title: 'Yearly', price: '$29.99', per: '/year', trialDays: 7, note: 'Best value' },
-  { id: 'lifetime', product: 'twist21_pro_lifetime', pkg: '$rc_lifetime', title: 'Lifetime', price: '$39.99', per: '', trialDays: 0, note: 'Pay once' },
+  { id: 'weekly', product: 'twist21_pass_weekly', pkg: '$rc_weekly', title: 'Weekly', price: '$2.99', per: '/week', trialDays: 7 },
+  { id: 'monthly', product: 'twist21_pass_monthly', pkg: '$rc_monthly', title: 'Monthly', price: '$5.99', per: '/month', trialDays: 7 },
+  { id: 'yearly', product: 'twist21_pass_yearly', pkg: '$rc_annual', title: 'Yearly', price: '$29.99', per: '/year', trialDays: 7, note: 'Best value' },
+  { id: 'lifetime', product: 'twist21_pass_lifetime', pkg: '$rc_lifetime', title: 'Lifetime', price: '$39.99', per: '', trialDays: 0, note: 'Pay once' },
 ];
 
 export function planPriceLabel(plan: { price: string; per: string }): string {
