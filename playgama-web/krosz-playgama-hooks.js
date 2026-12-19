@@ -173,8 +173,8 @@
       chesz: { label: '\u25B6 Watch ad: Hint', act: function () { return clickText(/^Hint$/); }, when: function () { return !ended && has(/^Hint$/) && has(/^Undo$/); } },
       'chess-klenzer': { label: '\u25B6 Watch ad: Hint', act: function () { return clickText(/^Hint$/); }, when: function () { return !ended && has(/^Hint$/) && has(/^Undo$/); } },
       ludo: null, 'ludo-klenzer': null,
-      twist21: { label: '\u25B6 Watch ad: +500 chips', act: function () { return grantChips(500); }, when: function () { return ended; } },
-      '2patti': { label: '\u25B6 Watch ad: +500 chips', act: function () { return grantChips(500); }, when: function () { return ended; } }
+      twist21: null,
+      '2patti': null
     }[p];
     function grantChips(n) {
       // chips are stored by the game in localStorage (now routed to Bridge storage); add bonus and reload to show it
@@ -257,8 +257,93 @@
     setTimeout(evaluate, 800);
   }
 
+
+  /* ---------------- Twist 21 / 2 Patti: free auto-refill + opt-in rewarded +500 ---------------- */
+  function cards(K) {
+    var p = CFG.profile;
+    var REFILL = p === '2patti' ? 1000 : 1000;
+    var css = '#krosz-card-rw{position:fixed;z-index:2147482000;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #fbbf24;background:linear-gradient(135deg,#f59e0b,#f97316);color:#1a1000;font:700 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.4)}' +
+      '#krosz-card-rw[hidden]{display:none!important}#krosz-card-rw[disabled]{opacity:.6;cursor:default}' +
+      '#krosz-card-toast{position:fixed;left:50%;bottom:max(96px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;z-index:2147483001;box-shadow:0 6px 20px rgba(0,0,0,.4);pointer-events:none;max-width:90vw;text-align:center}';
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    function ctoast(msg) { var t = document.getElementById('krosz-card-toast'); if (!t) { t = document.createElement('div'); t.id = 'krosz-card-toast'; document.body.appendChild(t); } t.textContent = msg; clearTimeout(t._h); t._h = setTimeout(function () { t.remove(); }, 2800); }
+    function fmt(n) { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+    function state() {
+      if (p === 'twist21') {
+        var T = window.__kroszTwist; if (!T) return null;
+        var boot = T.boot();
+        return { chips: T.bank(), min: Math.max(1, boot), add: function (n) { T.add(n); }, ready: true };
+      }
+      var W = window.__kroszWallet; if (!W) return null;
+      var TI = window.__kroszTable;
+      var onTable = /\bFOLD\b|NEXT HAND|BACK TO LOBBY/.test(document.body.innerText || '');
+      if (TI && window.__kroszTableInfo && onTable) {
+        var info = window.__kroszTableInfo;
+        return { chips: info.chips, min: Math.max(1, info.ante || 1), add: function (n) { TI.add(n); }, ready: true, table: true };
+      }
+      return { chips: W.get(), min: 1000, add: function (n) { W.add(n); }, ready: true };
+    }
+
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'krosz-card-rw'; btn.textContent = 'Watch Ad (+500 Chips)'; btn.hidden = true;
+    btn.setAttribute('aria-label', 'Watch Ad (+500 Chips)');
+    document.body.appendChild(btn);
+    var busy = false;
+    btn.addEventListener('click', function () {
+      if (busy) return;
+      var before = state();
+      busy = true; btn.disabled = true;
+      K.showRewarded('chips_' + p).then(function (ok) {
+        busy = false; btn.disabled = false;
+        if (!ok) { ctoast('Ad not completed - no chips added'); return; }
+        var s = state(); if (!s) { ctoast('Could not add chips'); return; }
+        var b0 = s.chips;
+        s.add(500);
+        setTimeout(function () { var a = state(); window.__kroszCardLastReward = { before: b0, after: a ? a.chips : null }; ctoast('+500 chips added! Balance: ' + fmt(a ? a.chips : b0 + 500)); }, 120);
+      });
+    });
+
+    function place() {
+      var mobile = window.innerWidth < 700;
+      if (p === 'twist21') {
+        btn.style.left = '50%'; btn.style.transform = 'translateX(-50%)'; btn.style.right = 'auto';
+        btn.style.top = mobile ? '54px' : '12px'; btn.style.bottom = 'auto';
+      } else {
+        btn.style.left = '50%'; btn.style.transform = 'translateX(-50%)'; btn.style.right = 'auto';
+        btn.style.top = 'auto';
+        btn.style.bottom = 'auto';
+        btn.style.top = '54px';
+      }
+    }
+    window.addEventListener('resize', place);
+
+    var lowSince = 0, lastRefill = 0;
+    function tick() {
+      var s = state();
+      var avail = false; try { avail = K.rewardedAvailable(); } catch (e) {}
+      btn.hidden = !(s && s.ready && avail);
+      place();
+      if (s && s.ready && typeof s.chips === 'number') {
+        var now = Date.now();
+        if (s.chips < s.min) {
+          if (!lowSince) lowSince = now;
+          if (now - lowSince > 700 && now - lastRefill > 1500) {
+            var amount = Math.max(REFILL, s.min - s.chips);
+            s.add(amount); lastRefill = now; lowSince = 0;
+            window.__kroszCardLastRefill = { before: s.chips, amount: amount };
+            ctoast('Free refill: +' + fmt(amount) + ' chips!');
+          }
+        } else lowSince = 0;
+      }
+    }
+    setInterval(tick, 400);
+    window.KroszCards = { state: state, refillAmount: REFILL };
+  }
+
   window.KroszPlaygamaSetup = function (K) {
     injectCss();
     if (CFG.profile === 'kz') kz(K); else expo(K);
+    if (CFG.profile === 'twist21' || CFG.profile === '2patti') cards(K);
   };
 })();
