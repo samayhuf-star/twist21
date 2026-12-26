@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 're
 import * as E from './engineTypes';
 import type { ActionKind, Card as CardT, LookKind, Player } from './engineTypes';
 import Paywall from './Paywall';
+import { BannerSlot, FREE_WITH_ADS, initAds, logEvent, maybeShowInterstitial, showRewarded } from './ads';
 import { initPurchases, loadOffers, refreshPro, restore, showChipPaywall, subscribePro } from './purchases';
 
 const C = {
@@ -218,7 +219,7 @@ function Onboarding() {
   }
   const perks: [string, string][] = [
     ['All 9 action cards', ' and unlimited matches'], ['10,000 chips', ' to start, plus a daily bonus'], ['Earn chips', ' on every round you play'],
-    ['Unlock looks', ': felts, card backs and dealers'], ['Odds meter', ' when you want a hint'], ['No ads', '. The card game stays free to play.'],
+    ['Unlock looks', ': felts, card backs and dealers'], ['Odds meter', ' when you want a hint'], ...(FREE_WITH_ADS ? [['Free chips', ' whenever you need them']] : [['No ads', '. The card game stays free to play.']]) as [string, string][],
   ];
   return (
     <Dialog eyebrow="What you get" title="Everything is free to play">
@@ -228,7 +229,7 @@ function Onboarding() {
           <Text style={styles.perkText}><Text style={{ fontWeight: '800' }}>{p[0]}</Text>{p[1]}</Text>
         </View>
       ))}
-      <Sub>Optional chip packs are one-time purchases. Twist 21 Pro is optional and is shown next. Weekly, Monthly and Yearly include a 7-day free trial.</Sub>
+      <Sub>{FREE_WITH_ADS ? 'Everything is free: all looks, the odds meter and free chips. Twist 21 is supported by ads.' : 'Optional chip packs are one-time purchases. Twist 21 Pro is optional and is shown next. Weekly, Monthly and Yearly include a 7-day free trial.'}</Sub>
       <Legal />
       <Btn kind="gold" label="Continue" onPress={() => E.act('onbdone')} />
     </Dialog>
@@ -243,7 +244,7 @@ function Home() {
       <Btn kind="ghost" label="Choose table" onPress={() => E.act('open', 'table')} />
       {E.dailyReady() ? <Btn kind="ghost" label={`Claim daily bonus · +${E.fmt(E.dailyAmount().amount)}`} onPress={() => E.act('daily')} /> : null}
       <Btn kind="gold" label="Deal me in" onPress={() => E.act('start')} />
-      {E.S.pro ? null : <Btn kind="ghost" label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
+      {E.S.pro || FREE_WITH_ADS ? null : <Btn kind="ghost" label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
       <Btn kind="ghost" left label="Wardrobe" onPress={() => E.act('open', 'wardrobe')} />
       <Btn kind="ghost" left label="How to play" onPress={() => E.act('open', 'rules')} />
       <Legal />
@@ -282,7 +283,33 @@ function Result() {
   );
 }
 
+const FREE_CHIP_AMOUNT = 5000;
+function FreeShop() {
+  const [busyAd, setBusyAd] = useState(false);
+  const claim = () => { E.grantFree(FREE_CHIP_AMOUNT); logEvent('free_chips_claim', { amount: FREE_CHIP_AMOUNT }).catch(() => {}); };
+  const watch = async () => {
+    if (busyAd) return;
+    setBusyAd(true);
+    const ok = await showRewarded(() => { E.grantFree(FREE_CHIP_AMOUNT * 2); });
+    setBusyAd(false);
+    if (!ok) claim();
+  };
+  return (
+    <Dialog eyebrow="Chip shop" title="Free chips">
+      <Sub>
+        You have <Gain>{E.fmt(E.SAVE.bank)}</Gain> chips. Chips are for table boots, looks and the odds meter. Free practice needs no chips.
+        Chips are free on Android and have no cash value.
+      </Sub>
+      <Btn kind="gold" label={'Get ' + E.fmt(FREE_CHIP_AMOUNT) + ' free chips'} onPress={claim} />
+      <Btn kind="ghost" label={busyAd ? 'Loading…' : 'Watch an ad for ' + E.fmt(FREE_CHIP_AMOUNT * 2) + ' chips'} disabled={busyAd} onPress={watch} />
+      <Legal />
+      <Btn kind="outline" label="Back to the table" onPress={() => E.act('close')} />
+    </Dialog>
+  );
+}
+
 function Shop({ onPaywall, onRestore }: { onPaywall: () => void; onRestore: () => void }) {
+  if (FREE_WITH_ADS) return <FreeShop />;
   const S = E.S;
   const ready = S.storeState === 'ready' && !S.buying;
   const note = S.buying ? 'Waiting for the App Store…'
@@ -381,7 +408,7 @@ function Menu() {
     <Dialog eyebrow="Menu" title="Twist 21">
       <Btn kind="ghost" left label={`Table · ${E.SAVE.boot > 0 ? `${E.fmt(E.SAVE.boot)} boot` : 'practice'}`} onPress={() => E.act('open', 'table')} />
       <Btn kind="ghost" left label="Chip shop" onPress={() => E.act('open', 'shop')} />
-      {E.S.pro ? <Sub>Twist 21 Pro is unlocked on this Apple ID.</Sub> : <Btn kind="ghost" left label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
+      {FREE_WITH_ADS ? null : E.S.pro ? <Sub>Twist 21 Pro is unlocked on this Apple ID.</Sub> : <Btn kind="ghost" left label="Twist 21 Pro" onPress={() => E.act('paywall')} />}
       <Btn kind="ghost" left label="Wardrobe" onPress={() => E.act('open', 'wardrobe')} />
       <Btn kind="ghost" left label="Stats" onPress={() => E.act('open', 'stats')} />
       <Btn kind="ghost" left label="How to play" onPress={() => E.act('open', 'rules')} />
@@ -500,6 +527,14 @@ export default function Game() {
   const busy = useRef(false);
 
   useEffect(() => {
+    if (FREE_WITH_ADS) { E.setAndroidFree(true); initAds().catch(() => {}); }
+  }, []);
+  const phase = S.phase;
+  useEffect(() => {
+    if (FREE_WITH_ADS && (phase === 'roundEnd' || phase === 'matchEnd')) maybeShowInterstitial();
+  }, [phase]);
+
+  useEffect(() => {
     const unsub = subscribePro((on) => E.setPro(on));
     if (!initPurchases()) { E.setStoreReady(false); return unsub; }
     refreshPro().catch(() => {});
@@ -543,7 +578,7 @@ export default function Game() {
 
   let overlay: React.ReactNode = null;
   if (!E.SAVE.onboarded) overlay = <Onboarding />;
-  else if (S.paywall && !S.pro) overlay = <Paywall onClose={() => E.act('paywallclose')} />;
+  else if (S.paywall && !S.pro && !FREE_WITH_ADS) overlay = <Paywall onClose={() => E.act('paywallclose')} />;
   else if (S.screen === 'shop') overlay = <Shop onPaywall={openPaywall} onRestore={doRestore} />;
   else if (S.screen === 'wardrobe') overlay = <Wardrobe />;
   else if (S.screen === 'stats') overlay = <Stats />;
@@ -648,6 +683,7 @@ export default function Game() {
       </View>
       {overlay}
       <Toast />
+      <BannerSlot />
     </View>
   );
 }

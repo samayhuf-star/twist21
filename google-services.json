@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "138430959843",
+    "project_id": "krosz-apps-149e0",
+    "storage_bucket": "krosz-apps-149e0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:138430959843:android:257680ccd5ecd171f175d6",
+        "android_client_info": {
+          "package_name": "com.samay.twist21"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAra8Ahj7tkinsItfrq5pFNEh5wFoyTO_c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

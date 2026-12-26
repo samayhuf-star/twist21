@@ -44,6 +44,8 @@ export const subscribe = raw.subscribe as (fn: () => void) => () => void;
 export const version = raw.version as () => number;
 export const act = raw.act as (a: string, arg?: string | number | null, arg2?: string) => void;
 export const grantPack = raw.grantPack as (id: string) => boolean;
+export const grantFree = raw.grantFree as (n: number) => void;
+export const setAndroidFree = raw.setAndroidFree as (on: boolean) => void;
 export const setOffers = raw.setOffers as (list: { id: string; price: string }[]) => void;
 export const setStoreReady = raw.setStoreReady as (on: boolean) => void;
 export const setPro = raw.setPro as (on: boolean) => void;

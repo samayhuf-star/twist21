@@ -474,6 +474,9 @@ function bustRisk(me) {
 
 // ---------- state additions ----------
 S.say = ''; S.screen = null; S.stake = 0; S.potWon = 0; S.oddsOn = false; S.offers = {}; S.storeReady = false; S.storeState = 'loading'; S.buying = ''; S.onb = 0; S.reward = null; S.paywall = false; S.pro = false; S.welcomeBonus = false;
+// Android is 100% free with ads: Pro perks (all looks, free odds meter) are unlocked and the Pro paywall never opens.
+var ANDROID_FREE = false;
+function setAndroidFree(on) { ANDROID_FREE = !!on; if (ANDROID_FREE) { S.pro = true; S.paywall = false; } render(); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function say(k) { var l = SAYS[k]; if (!l) return; S.say = pick(l); }
 function fmt(n) { return Number(n).toLocaleString('en-US'); }
@@ -571,11 +574,12 @@ function act(a, arg, arg2) {
   else if (a === 'onbskip') { S.onb = S.onbLen; render(); }
   else if (a === 'onbdone') {
     SAVE.onboarded = true; persist();
+    if (ANDROID_FREE) { S.pro = true; }
     if (S.pro) { if (dailyReady()) claimDaily(); S.paywall = false; }
     else { S.paywall = true; S.welcomeBonus = true; }
     render();
   }
-  else if (a === 'paywall') { if (!S.pro) { S.paywall = true; render(); } }
+  else if (a === 'paywall') { if (!S.pro && !ANDROID_FREE) { S.paywall = true; render(); } }
   else if (a === 'paywallclose') {
     S.paywall = false;
     if (S.welcomeBonus) { S.welcomeBonus = false; if (dailyReady()) claimDaily(); }
@@ -584,7 +588,7 @@ function act(a, arg, arg2) {
   else if (a === 'buying') { S.buying = 'paywall'; render(); }
 }
 function setPro(on) {
-  S.pro = !!on;
+  S.pro = ANDROID_FREE ? true : !!on;
   if (!S.pro) {
     var changed = false;
     ['felt', 'back', 'dealer'].forEach(function (kind) {
@@ -598,6 +602,7 @@ function setPro(on) {
   }
   render();
 }
+function grantFree(n) { gain(Math.max(0, Math.floor(Number(n) || 0))); toast('+' + fmt(n) + ' free chips added'); render(); }
 function grantPack(id) {
   var p = PACKS.filter(function (x) { return x.id === id; })[0]; if (!p) return false;
   S.buying = ''; gain(p.chips, 'buy'); toast('+' + fmt(p.chips) + ' chips added'); render(); return true;
@@ -612,7 +617,7 @@ function buyDone() { S.buying = ''; render(); }
 export {
 S, SAVE, PACKS, CATALOG, REWARD, TABLES, SEATS, ODDS_COST, ACTIONS, ORDER, WIN_POINTS, NAMES,
 PRIVACY_URL, TERMS_URL, SUPPORT_URL,
-subscribe, version, act, grantPack, setOffers, setStoreReady, setPro, equipped, buyDone, hydrate, readSave, setSaveHook,
+subscribe, version, act, grantPack, grantFree, setAndroidFree, setOffers, setStoreReady, setPro, equipped, buyDone, hydrate, readSave, setSaveHook,
 initMatch, beginRound, nextRound, total, visTotal, active, idxOf, valid, targetsFor, bustRisk, fmt,
 statusText, tableLine, dailyReady, dailyAmount, buyItem, claimDaily,
 };
